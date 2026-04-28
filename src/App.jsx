@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import logoShalom from '../image/marcashalom-02_prancheta1.png'
+
+const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
 const menuItems = [
   {
@@ -100,12 +103,18 @@ function getDefaultLoginState() {
   }
 }
 
-function LoginPage({ onLogin }) {
+function LogoHeader() {
+  return (
+    <div className="logo-header">
+      <img alt="Logo Shalom" className="logo-header__image" src={logoShalom} />
+    </div>
+  )
+}
+
+function LoginPage({ onGoogleAccess, onLogin }) {
   const navigate = useNavigate()
   const [credentials, setCredentials] = useState(getDefaultLoginState)
   const [errorMessage, setErrorMessage] = useState('')
-  const [googleMessage, setGoogleMessage] = useState('')
-
   const handleChange = (event) => {
     const { name, value } = event.target
     setCredentials((current) => ({ ...current, [name]: value }))
@@ -131,24 +140,25 @@ function LoginPage({ onLogin }) {
     navigate('/')
   }
 
-  const handleGoogleAccess = () => {
-    setGoogleMessage(
-      'Entrada com Google pronta na interface. A integração real com OAuth pode ser conectada na próxima etapa.',
-    )
+  const handleGoogleLogin = async () => {
+    const result = await onGoogleAccess(credentials.usuario)
+
+    if (!result.success) {
+      setErrorMessage(result.message)
+    }
   }
 
   return (
     <div className="auth-shell">
+      <LogoHeader />
       <section className="auth-card">
         <div className="auth-card__header">
           <span className="hero__eyebrow auth-card__eyebrow">Acesso ao Sistema</span>
-          <h1>Entrar</h1>
+          <h2 className="auth-brand-title">FP Shalom - Gestão de Formação Pessoal</h2>
           <p>Informe seu usuário e senha para acessar a plataforma.</p>
         </div>
 
         {errorMessage && <div className="status-banner status-banner--warning">{errorMessage}</div>}
-        {googleMessage && <div className="status-banner">{googleMessage}</div>}
-
         <form className="auth-form" onSubmit={handleSubmit}>
           <label className="field">
             <span>Usuário</span>
@@ -179,15 +189,134 @@ function LoginPage({ onLogin }) {
 
         <div className="auth-actions">
           <button
-            className="button button--google"
-            onClick={handleGoogleAccess}
+            className="auth-link auth-link--button"
+            onClick={() => navigate('/esqueci-minha-senha')}
             type="button"
           >
-            Requerer acesso com Google
+            Esqueci minha senha
+          </button>
+          <button
+            className="button button--google"
+            onClick={handleGoogleLogin}
+            type="button"
+          >
+            Acessar com a minha conta Google
           </button>
           <Link className="auth-link" to="/criar-conta">
             Criar conta
           </Link>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function GoogleIntegrationCallbackPage() {
+  const navigate = useNavigate()
+  const [status, setStatus] = useState('loading')
+  const [email, setEmail] = useState('')
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setStatus(params.get('status') || 'error')
+    setEmail(params.get('email') || '')
+  }, [])
+
+  return (
+    <div className="auth-shell">
+      <LogoHeader />
+      <section className="auth-card">
+        <div className="auth-card__header">
+          <span className="hero__eyebrow auth-card__eyebrow">Google Agenda</span>
+          <h1>Retorno da integração</h1>
+          <p>
+            {status === 'success'
+              ? `Conta Google conectada com sucesso${email ? `: ${email}` : ''}.`
+              : 'Nao foi possivel concluir a integração com o Google Agenda.'}
+          </p>
+        </div>
+
+        <div className="auth-actions auth-actions--inline">
+          <button
+            className="button button--primary"
+            onClick={() => navigate('/login')}
+            type="button"
+          >
+            Voltar ao login
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function ForgotPasswordPage({ onResetPassword }) {
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [feedback, setFeedback] = useState(null)
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+
+    const result = onResetPassword(email)
+
+    if (!result.success) {
+      setErrorMessage(result.message)
+      setFeedback(null)
+      return
+    }
+
+    setErrorMessage('')
+    setFeedback(result)
+  }
+
+  return (
+    <div className="auth-shell">
+      <LogoHeader />
+      <section className="auth-card">
+        <div className="auth-card__header">
+          <span className="hero__eyebrow auth-card__eyebrow">Recuperar Acesso</span>
+          <h1>Esqueci minha senha</h1>
+          <p>
+            Informe seu e-mail para gerar um novo acesso temporario ao sistema.
+          </p>
+        </div>
+
+        {errorMessage && <div className="status-banner status-banner--warning">{errorMessage}</div>}
+        {feedback && (
+          <div className="status-banner">
+            Nova senha temporaria gerada para <strong>{feedback.email}</strong>:
+            <strong> {feedback.tempPassword}</strong>. No proximo login, a troca de
+            senha sera obrigatoria.
+          </div>
+        )}
+
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span>E-mail</span>
+            <input
+              name="email"
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="email@exemplo.com"
+              type="email"
+              value={email}
+            />
+          </label>
+
+          <button className="button button--primary" type="submit">
+            Recriar acesso
+          </button>
+        </form>
+
+        <div className="auth-actions auth-actions--inline">
+          <button
+            className="button button--secondary"
+            onClick={() => navigate('/login')}
+            type="button"
+          >
+            Voltar para login
+          </button>
         </div>
       </section>
     </div>
@@ -208,6 +337,7 @@ function CreateAccountPage({ onCreateAccount }) {
 
   return (
     <div className="auth-shell">
+      <LogoHeader />
       <section className="auth-card">
         <div className="auth-card__header">
           <span className="hero__eyebrow auth-card__eyebrow">Novo Cadastro</span>
@@ -374,6 +504,7 @@ function HomePage({ agendaStats }) {
     <div className="app-shell">
       <header className="hero">
         <div className="hero__content">
+          <LogoHeader />
           <span className="hero__eyebrow">FP SHALOM</span>
           <h1>Gestão de formação pessoal</h1>
           <p>
@@ -468,6 +599,7 @@ function AddFormandoPage({ onAddFormando }) {
     <div className="app-shell">
       <header className="hero hero--compact">
         <div className="hero__content">
+          <LogoHeader />
           <span className="hero__eyebrow">Cadastro de Formando</span>
           <h1>Novo formando</h1>
           <p>
@@ -530,29 +662,31 @@ function AddFormandoPage({ onAddFormando }) {
               </select>
             </label>
 
-            <fieldset className="choice-group field--full">
-              <legend>Tipo de Comunidade</legend>
-              <label className="choice-option">
-                <input
-                  checked={formData.tipoComunidade === 'vida'}
-                  name="tipoComunidade"
-                  onChange={handleChange}
-                  type="radio"
-                  value="vida"
-                />
-                <span>Comunidade de Vida</span>
-              </label>
-              <label className="choice-option">
-                <input
-                  checked={formData.tipoComunidade === 'alianca'}
-                  name="tipoComunidade"
-                  onChange={handleChange}
-                  type="radio"
-                  value="alianca"
-                />
-                <span>Comunidade de Aliança</span>
-              </label>
-            </fieldset>
+            <div className="field field--full">
+              <span>Modalidade</span>
+              <fieldset className="choice-group">
+                <label className="choice-option">
+                  <input
+                    checked={formData.tipoComunidade === 'vida'}
+                    name="tipoComunidade"
+                    onChange={handleChange}
+                    type="radio"
+                    value="vida"
+                  />
+                  <span>Comunidade de Vida</span>
+                </label>
+                <label className="choice-option">
+                  <input
+                    checked={formData.tipoComunidade === 'alianca'}
+                    name="tipoComunidade"
+                    onChange={handleChange}
+                    type="radio"
+                    value="alianca"
+                  />
+                  <span>Comunidade de Aliança</span>
+                </label>
+              </fieldset>
+            </div>
 
             <label className="field">
               <span>Nível</span>
@@ -675,6 +809,7 @@ function CreateAgendaPage({ formandos, onAddAgenda }) {
     <div className="app-shell">
       <header className="hero hero--compact">
         <div className="hero__content">
+          <LogoHeader />
           <span className="hero__eyebrow">Criação de Agenda</span>
           <h1>Nova formação</h1>
           <p>
@@ -803,12 +938,23 @@ function CreateAgendaPage({ formandos, onAddAgenda }) {
 
 function ConsultFormacoesPage({ agendas, formandos, onUpdateAgenda }) {
   const [periodo, setPeriodo] = useState(() => formatPeriodValue(new Date()))
+  const [pesquisaFormando, setPesquisaFormando] = useState('')
   const [editingAgendaId, setEditingAgendaId] = useState(null)
   const [editFormData, setEditFormData] = useState(initialAgendaForm)
+  const [cancelAgendaId, setCancelAgendaId] = useState(null)
+  const [cancelReason, setCancelReason] = useState('')
 
-  const agendasDoPeriodo = agendas.filter((agenda) =>
-    isAgendaInPeriod(agenda, periodo),
-  )
+  const agendasDoPeriodo = agendas
+    .filter((agenda) => isAgendaInPeriod(agenda, periodo))
+    .filter((agenda) => {
+      if (!pesquisaFormando.trim()) {
+        return true
+      }
+
+      return (agenda.formandoNome || '')
+        .toLowerCase()
+        .includes(pesquisaFormando.trim().toLowerCase())
+    })
   const formacoesAgendadas = agendasDoPeriodo.filter(
     (agenda) => agenda.status === 'Agendada',
   )
@@ -826,12 +972,37 @@ function ConsultFormacoesPage({ agendas, formandos, onUpdateAgenda }) {
     setPeriodo(value)
   }
 
-  const handleCancelAgenda = (agendaId) => {
-    onUpdateAgenda(agendaId, { status: 'Cancelada' })
+  const handlePesquisaFormandoChange = (event) => {
+    setPesquisaFormando(event.target.value)
+  }
+
+  const handleOpenCancel = (agendaId) => {
+    setCancelAgendaId(agendaId)
+    setCancelReason('')
+  }
+
+  const handleConfirmCancel = (agendaId) => {
+    if (!cancelReason.trim()) {
+      return
+    }
+
+    onUpdateAgenda(agendaId, {
+      status: 'Cancelada',
+      justificativa: cancelReason.trim(),
+    })
+
     if (editingAgendaId === agendaId) {
       setEditingAgendaId(null)
       setEditFormData(initialAgendaForm)
     }
+
+    setCancelAgendaId(null)
+    setCancelReason('')
+  }
+
+  const handleAbortCancel = () => {
+    setCancelAgendaId(null)
+    setCancelReason('')
   }
 
   const handleMarkAsDone = (agendaId) => {
@@ -920,7 +1091,7 @@ function ConsultFormacoesPage({ agendas, formandos, onUpdateAgenda }) {
         <div className="consulta-actions">
           <button
             className="button button--danger"
-            onClick={() => handleCancelAgenda(agenda.id)}
+            onClick={() => handleOpenCancel(agenda.id)}
             type="button"
           >
             Cancelar Formação
@@ -939,6 +1110,37 @@ function ConsultFormacoesPage({ agendas, formandos, onUpdateAgenda }) {
           >
             Realizada
           </button>
+        </div>
+      )}
+      {cancelAgendaId === agenda.id && (
+        <div className="edit-box">
+          <label className="field">
+            <span>Justificativa</span>
+            <textarea
+              className="textarea"
+              name="justificativa"
+              onChange={(event) => setCancelReason(event.target.value)}
+              placeholder="Relate a causa da não formação"
+              value={cancelReason}
+            />
+          </label>
+          <div className="edit-box__actions">
+            <button
+              className="button button--secondary"
+              onClick={handleAbortCancel}
+              type="button"
+            >
+              Fechar
+            </button>
+            <button
+              className="button button--danger"
+              disabled={!cancelReason.trim()}
+              onClick={() => handleConfirmCancel(agenda.id)}
+              type="button"
+            >
+              Confirmar cancelamento
+            </button>
+          </div>
         </div>
       )}
       {editingAgendaId === agenda.id && (
@@ -1031,6 +1233,7 @@ function ConsultFormacoesPage({ agendas, formandos, onUpdateAgenda }) {
     <div className="app-shell">
       <header className="hero hero--compact">
         <div className="hero__content">
+          <LogoHeader />
           <span className="hero__eyebrow">Consulta de Formações</span>
           <h1>Consulta por período</h1>
           <p>Pesquise formações agendadas e realizadas informando o mês e o ano.</p>
@@ -1050,17 +1253,38 @@ function ConsultFormacoesPage({ agendas, formandos, onUpdateAgenda }) {
           </div>
 
           <div className="consulta-filter">
-            <label className="field consulta-filter__field">
-              <span>Período</span>
-              <input
-                inputMode="numeric"
-                maxLength={7}
-                onChange={handlePeriodoChange}
-                placeholder="MM/AAAA"
-                type="text"
-                value={periodo}
-              />
-            </label>
+            <div className="consulta-filter__grid">
+              <label className="field consulta-filter__field">
+                <span>Período</span>
+                <input
+                  inputMode="numeric"
+                  maxLength={7}
+                  onChange={handlePeriodoChange}
+                  placeholder="MM/AAAA"
+                  type="text"
+                  value={periodo}
+                />
+              </label>
+              <label className="field consulta-filter__field consulta-filter__field--wide">
+                <span>Pesquisar Formando (opcional)</span>
+                <input
+                  list="formandos-cadastrados"
+                  onChange={handlePesquisaFormandoChange}
+                  placeholder="Digite o nome do formando, se desejar"
+                  type="text"
+                  value={pesquisaFormando}
+                />
+                <datalist id="formandos-cadastrados">
+                  {formandos.map((formando) => (
+                    <option key={formando.id} value={formando.nome} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+            <p className="consulta-filter__hint">
+              O período pode ser consultado sozinho. O nome do formando é opcional
+              e serve apenas para refinar a busca.
+            </p>
           </div>
 
           <div className="consulta-grid">
@@ -1107,6 +1331,13 @@ function App() {
   const [agendas, setAgendas] = useState([])
   const [users, setUsers] = useState([])
   const [session, setSession] = useState(null)
+  const [googleCalendarStatus, setGoogleCalendarStatus] = useState({
+    connected: false,
+    email: '',
+  })
+  const currentUser = session
+    ? users.find((user) => user.id === session.userId) ?? null
+    : null
 
   useEffect(() => {
     const savedFormandos = localStorage.getItem(storageKeys.formandos)
@@ -1152,32 +1383,98 @@ function App() {
     localStorage.removeItem(storageKeys.session)
   }, [session])
 
+  useEffect(() => {
+    async function loadGoogleStatus() {
+      if (!currentUser?.email) {
+        setGoogleCalendarStatus({ connected: false, email: '' })
+        return
+      }
+
+      try {
+        const response = await fetch(
+          `${apiBaseUrl}/api/google/status?userEmail=${encodeURIComponent(
+            currentUser.email,
+          )}`,
+        )
+        const result = await response.json()
+
+        setGoogleCalendarStatus({
+          connected: Boolean(result.connected),
+          email: result.email || currentUser.email,
+        })
+      } catch {
+        setGoogleCalendarStatus({ connected: false, email: currentUser.email })
+      }
+    }
+
+    loadGoogleStatus()
+  }, [currentUser])
+
   const handleAddFormando = (formandoData) => {
+    if (!currentUser) {
+      return
+    }
+
     setFormandos((current) => [
       ...current,
       {
         id: crypto.randomUUID(),
+        ownerId: currentUser.id,
         ...formandoData,
       },
     ])
   }
 
   const handleAddAgenda = (agendaData) => {
+    if (!currentUser) {
+      return
+    }
+
+    const nextAgenda = {
+      id: crypto.randomUUID(),
+      ownerId: currentUser.id,
+      ...agendaData,
+    }
+
     setAgendas((current) => [
       ...current,
-      {
-        id: crypto.randomUUID(),
-        ...agendaData,
-      },
+      nextAgenda,
     ])
+
+    if (googleCalendarStatus.connected) {
+      syncAgendaWithGoogle(nextAgenda)
+    }
   }
 
   const handleUpdateAgenda = (agendaId, updates) => {
+    const currentAgenda = agendas.find((agenda) => agenda.id === agendaId)
+
+    if (!currentAgenda) {
+      return
+    }
+
+    const nextAgenda = { ...currentAgenda, ...updates }
+
     setAgendas((current) =>
-      current.map((agenda) =>
-        agenda.id === agendaId ? { ...agenda, ...updates } : agenda,
-      ),
+      current.map((agenda) => (agenda.id === agendaId ? nextAgenda : agenda)),
     )
+
+    if (!googleCalendarStatus.connected) {
+      return
+    }
+
+    if (nextAgenda.status === 'Cancelada' && nextAgenda.googleEventId) {
+      cancelAgendaInGoogle(nextAgenda)
+      return
+    }
+
+    if (nextAgenda.status === 'Agendada') {
+      if (nextAgenda.googleEventId) {
+        updateAgendaInGoogle(nextAgenda)
+      } else {
+        syncAgendaWithGoogle(nextAgenda)
+      }
+    }
   }
 
   const handleCreateAccount = (email) => {
@@ -1232,9 +1529,140 @@ function App() {
     }
   }
 
-  const currentUser = session
-    ? users.find((user) => user.id === session.userId) ?? null
-    : null
+  const handleGoogleAccess = async (userEmail) => {
+    const normalizedEmail = String(userEmail || '').trim().toLowerCase()
+
+    if (!normalizedEmail) {
+      return {
+        success: false,
+        message: 'Informe o e-mail do usuario antes de acessar com Google.',
+      }
+    }
+
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/api/google/auth-url?userEmail=${encodeURIComponent(
+          normalizedEmail,
+        )}`,
+      )
+      const result = await response.json()
+
+      if (!response.ok || !result.url) {
+        return {
+          success: false,
+          message: result.message || 'Nao foi possivel iniciar o acesso Google.',
+        }
+      }
+
+      window.location.href = result.url
+      return { success: true }
+    } catch {
+      return {
+        success: false,
+        message: 'Backend de integração indisponivel no momento.',
+      }
+    }
+  }
+
+  const syncAgendaWithGoogle = async (agenda) => {
+    if (!currentUser?.email) {
+      return
+    }
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/google/calendar/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userEmail: currentUser.email,
+          agenda,
+        }),
+      })
+      const result = await response.json()
+
+      if (!response.ok || !result.eventId) {
+        return
+      }
+
+      setAgendas((current) =>
+        current.map((item) =>
+          item.id === agenda.id ? { ...item, googleEventId: result.eventId } : item,
+        ),
+      )
+    } catch {
+      // Ignora falha externa sem bloquear o cadastro local.
+    }
+  }
+
+  const updateAgendaInGoogle = async (agenda) => {
+    if (!currentUser?.email || !agenda.googleEventId) {
+      return
+    }
+
+    try {
+      await fetch(`${apiBaseUrl}/api/google/calendar/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userEmail: currentUser.email,
+          agenda,
+        }),
+      })
+    } catch {
+      // Ignora falha externa sem bloquear a edição local.
+    }
+  }
+
+  const cancelAgendaInGoogle = async (agenda) => {
+    if (!currentUser?.email || !agenda.googleEventId) {
+      return
+    }
+
+    try {
+      await fetch(`${apiBaseUrl}/api/google/calendar/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userEmail: currentUser.email,
+          agenda,
+        }),
+      })
+    } catch {
+      // Ignora falha externa sem bloquear o cancelamento local.
+    }
+  }
+
+  const handleResetPassword = (email) => {
+    const normalizedEmail = email.trim().toLowerCase()
+    const foundUser = users.find((user) => user.email === normalizedEmail)
+
+    if (!foundUser) {
+      return {
+        success: false,
+        message: 'Nenhuma conta foi encontrada para o e-mail informado.',
+      }
+    }
+
+    const tempPassword = generateTempPassword()
+
+    setUsers((current) =>
+      current.map((user) =>
+        user.email === normalizedEmail
+          ? {
+              ...user,
+              password: tempPassword,
+              mustChangePassword: true,
+            }
+          : user,
+      ),
+    )
+
+    return {
+      success: true,
+      email: normalizedEmail,
+      tempPassword,
+    }
+  }
 
   const handleChangePassword = (newPassword) => {
     if (!currentUser) {
@@ -1254,8 +1682,21 @@ function App() {
     )
   }
 
+  const visibleFormandos = currentUser
+    ? formandos.filter((formando) => formando.ownerId === currentUser.id)
+    : []
+  const visibleFormandoIds = new Set(visibleFormandos.map((formando) => formando.id))
+
+  const visibleAgendas = currentUser
+    ? agendas.filter(
+        (agenda) =>
+          agenda.ownerId === currentUser.id ||
+          (agenda.formandoId && visibleFormandoIds.has(agenda.formandoId)),
+      )
+    : []
+
   const currentDate = new Date()
-  const agendaStats = agendas.reduce(
+  const agendaStats = visibleAgendas.reduce(
     (stats, agenda) => {
       const agendaDate = new Date(agenda.dataHora)
       const isCurrentMonth =
@@ -1285,7 +1726,23 @@ function App() {
 
   return (
     <Routes>
-      <Route element={<LoginPage onLogin={handleLogin} />} path="/login" />
+      <Route
+        element={
+          <LoginPage
+            onGoogleAccess={handleGoogleAccess}
+            onLogin={handleLogin}
+          />
+        }
+        path="/login"
+      />
+      <Route
+        element={<GoogleIntegrationCallbackPage />}
+        path="/integracoes/google/retorno"
+      />
+      <Route
+        element={<ForgotPasswordPage onResetPassword={handleResetPassword} />}
+        path="/esqueci-minha-senha"
+      />
       <Route
         element={<CreateAccountPage onCreateAccount={handleCreateAccount} />}
         path="/criar-conta"
@@ -1319,7 +1776,7 @@ function App() {
         element={
           <ProtectedRoute currentUser={currentUser}>
             <CreateAgendaPage
-              formandos={formandos}
+              formandos={visibleFormandos}
               onAddAgenda={handleAddAgenda}
             />
           </ProtectedRoute>
@@ -1330,8 +1787,8 @@ function App() {
         element={
           <ProtectedRoute currentUser={currentUser}>
             <ConsultFormacoesPage
-              agendas={agendas}
-              formandos={formandos}
+              agendas={visibleAgendas}
+              formandos={visibleFormandos}
               onUpdateAgenda={handleUpdateAgenda}
             />
           </ProtectedRoute>
